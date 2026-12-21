@@ -1,8 +1,8 @@
-import { green, yellow, red, bgRed, cyan } from "ansis";
+import { green, yellow, red, bgRed, cyan, dim } from "ansis";
 import { fileURLToPath } from "url";
 import { dirname } from "path";
 import { colors } from "./colors.js";
-import { LogLevel, FormatObject, FormatFn } from "./types.js";
+import { LogLevel, FormatObject, FormatFn, LogContext } from "./types.js";
 
 const _libDir = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, "/");
 
@@ -60,6 +60,49 @@ export function getCallerInfo(options: CallerInfoOptions = {}) {
   };
 }
 
+function stringifyValue(value: unknown): string {
+  if (typeof value === "string")
+    return /\s/.test(value) ? JSON.stringify(value) : value;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "object" && value !== null) {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+// `key=value key2=value2`, or `""` when there is no context.
+export function formatContext(context?: LogContext): string {
+  if (!context) return "";
+  return Object.entries(context)
+    .map(([k, v]) => `${k}=${stringifyValue(v)}`)
+    .join(" ");
+}
+
+// Dimmed context suffix with a leading separator, or `""`.
+export function contextSuffix(context?: LogContext): string {
+  const ctx = formatContext(context);
+  return ctx ? "  " + dim(ctx) : "";
+}
+
+// Error message in red stack frames dimmed without node: and node modules
+export function formatError(err: Error): string {
+  const header = red(`${err.name}: ${err.message}`);
+  const frames = (err.stack ?? "")
+    .split("\n")
+    .filter((l) => /^\s+at /.test(l))
+    .filter((l) => !l.includes("node:") && !/[\\/]node_modules[\\/]/.test(l))
+    .map((l) => dim("    " + l.trim()));
+  let out = [header, ...frames].join("\n");
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause instanceof Error)
+    out += "\n" + dim("  Caused by: ") + formatError(cause);
+  return out;
+}
+
 export function formatMessage(
   obj: FormatObject,
   format?: string | FormatFn,
@@ -83,6 +126,7 @@ export function formatMessage(
       .replaceAll("{level}", obj.level)
       .replaceAll("{name}", obj.name ?? "")
       .replaceAll("{message}", obj.message)
+      .replaceAll("{ctx}", formatContext(obj.context))
       .replaceAll("{pid}", process.pid.toString())
       .replaceAll("{env}", process.env.NODE_ENV || "production")
       .replaceAll("{file}", ci.file)
@@ -100,7 +144,7 @@ export function formatMessage(
   const coloredMessage = messageColorMap[getMessageColor(obj.level)](
     obj.message,
   );
-  let message = `${timestamp} ${levelString}${nameSection}: ${coloredMessage}`;
+  let message = `${timestamp} ${levelString}${nameSection}: ${coloredMessage}${contextSuffix(obj.context)}`;
   for (const arg of obj.args) {
     message = message.replace("%s", String(arg));
   }

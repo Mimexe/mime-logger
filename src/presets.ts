@@ -1,5 +1,6 @@
 import { colors } from "./colors.js";
 import {
+  contextSuffix,
   getCallerInfo,
   getLevelString,
   getMessageColor,
@@ -22,7 +23,7 @@ const pretty: FormatFn = (obj, c) => {
   const msg = messageColorMap[getMessageColor(obj.level)](
     applyArgs(obj.message, obj.args),
   );
-  return `${ts} ${level}${name}: ${msg}`;
+  return `${ts} ${level}${name}: ${msg}${contextSuffix(obj.context)}`;
 };
 
 const minimalLevelColors: Record<string, (s: string) => string> = {
@@ -35,7 +36,7 @@ const minimal: FormatFn = (obj, c) => {
   const colorFn = minimalLevelColors[obj.level] ?? c.gray;
   const level = colorFn(obj.level.toUpperCase().padEnd(5));
   const name = obj.name ? c.dim(obj.name + " ") : "";
-  return `${level} ${name}${applyArgs(obj.message, obj.args)}`;
+  return `${level} ${name}${applyArgs(obj.message, obj.args)}${contextSuffix(obj.context)}`;
 };
 
 const detailed: FormatFn = (obj, c) => {
@@ -50,16 +51,27 @@ const detailed: FormatFn = (obj, c) => {
     ? `${ci.file}:${ci.line} ${ci.function}`
     : `${ci.file}:${ci.line}`;
   const call = c.dim(`[${loc}]`);
-  return `${call} ${ts} ${level}${name}: ${msg}`;
+  return `${call} ${ts} ${level}${name}: ${msg}${contextSuffix(obj.context)}`;
 };
 
-const json: FormatFn = (obj) =>
-  JSON.stringify({
+const json: FormatFn = (obj) => {
+  const entry: Record<string, unknown> = {
     timestamp: obj.timestamp.toISOString(),
     level: obj.level,
     name: obj.name ?? null,
     message: applyArgs(obj.message, obj.args),
-  });
+  };
+  if (obj.context && Object.keys(obj.context).length > 0)
+    entry.context = obj.context;
+  const errors = obj.args.filter((a): a is Error => a instanceof Error);
+  if (errors.length > 0)
+    entry.errors = errors.map((e) => ({
+      name: e.name,
+      message: e.message,
+      stack: e.stack,
+    }));
+  return JSON.stringify(entry);
+};
 
 export const Formats = { pretty, minimal, detailed, json } as const;
 export { colors };
