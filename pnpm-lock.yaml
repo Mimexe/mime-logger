@@ -10,7 +10,7 @@ importers:
     dependencies:
       ansis:
         specifier: ^4.6.0
-        version: 4.6.0
+        version: 4.6.2
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -329,8 +329,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  ansis@4.6.0:
-    resolution: {integrity: sha512-wz6SzXjMHELF8Q0dvMj3HKSRvnOxFwE91kH2BSgAf3ogDujfsjCdwUAsMfKtFonIIH8zSJHJXjeeDeyBkUP5ZQ==}
+  ansis@4.6.2:
+    resolution: {integrity: sha512-6trINiWJ9ihLLBlRggiE7HRXYA9zHwjHuDiyeP7c6B1epqi5qRISfQ6E8DzVwM/TMl+MiqHIcKllX/SXwmBR4Q==}
     engines: {node: '>=14'}
 
   assertion-error@2.0.1:
@@ -870,7 +870,7 @@ snapshots:
   '@yuku-toolchain/win32-x64@0.30.2':
     optional: true
 
-  ansis@4.6.0: {}
+  ansis@4.6.2: {}
 
   assertion-error@2.0.1: {}
 
